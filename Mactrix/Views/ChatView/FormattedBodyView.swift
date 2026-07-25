@@ -6,21 +6,19 @@ struct FormattedBodyView: View {
     @AppStorage("fontSize") private var fontSize = 13
     
     let rawBody: String
-    let htmlBody: String?
+	var formattedBody: NSAttributedString? = nil
     
     init(messageContent: some MessageContent) {
         self.rawBody = messageContent.body
         
-        if let formatted = messageContent.formatted, formatted.format == .html {
-            self.htmlBody = formatted.body
-        } else {
-            self.htmlBody = nil
+		if let formatted = messageContent.formatted, formatted.format == .html {
+			self.formattedBody = MatrixClient.parseMarkdown(string: formatted.body, baseFontSize: CGFloat(fontSize))
         }
     }
     
     var body: some View {
-        if let htmlBody {
-            AttributedTextView(attributedString: parseFormattedBody(htmlBody, baseFontSize: CGFloat(fontSize)))
+        if let formattedBody {
+            AttributedTextView(attributedString: formattedBody)
                 .fixedSize(horizontal: false, vertical: true)
         } else {
             Text(rawBody)

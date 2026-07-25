@@ -1,6 +1,7 @@
 import AsyncAlgorithms
 import Foundation
 import MatrixRustSDK
+import MessageFormatting
 import OSLog
 import Security
 import SwiftUI
@@ -290,6 +291,36 @@ extension MatrixClient: UI.ImageLoader {
             throw error
         }
     }
+}
+
+extension MatrixClient {
+	// In-memory cache of decoded markdown strings.
+	// To minimize storage space, it uses the original strings' hashValues as keys
+	static let markdownCache: NSCache<NSNumber, NSAttributedString> = {
+		let cache = NSCache<NSNumber, NSAttributedString>()
+		cache.totalCostLimit = 512 * 1024 // ~512k characters
+		return cache
+	}()
+	
+	private static let markdownCacheMaxObjectCost = 64 * 1024 // ~64k characters
+	
+	/// Returns a markdown-parsed equivalent of the given string.
+	/// If there is no cached value, the string is parsed and the cache is updated, otherwise it returns the cached result.
+	static func parseMarkdown(string: String, baseFontSize: CGFloat) -> NSAttributedString {
+		let cacheKey = NSNumber(value: string.hashValue)
+		if let cached = markdownCache.object(forKey: cacheKey) {
+			return cached
+		}
+		
+		let parsed = parseFormattedBody(string, baseFontSize: baseFontSize)
+		
+		let cost = string.count
+		if cost <= markdownCacheMaxObjectCost {
+			markdownCache.setObject(parsed, forKey: cacheKey, cost: cost)
+		}
+		
+		return parsed
+	}
 }
 
 extension MatrixClient {
